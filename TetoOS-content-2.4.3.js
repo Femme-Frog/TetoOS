@@ -30,7 +30,7 @@
   let originalBodyFont = '';
   const generatedTextNodes = new WeakSet();
 
-  const WORD_RE = /[\\p{L}\\p{N}]+(?:['’][\\p{L}\\p{N}]+)*/gu;
+  const WORD_RE = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
 
   function isInsidePanel(node) {
     const el = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
@@ -52,14 +52,14 @@
     const source = String(settings.excludedWords || '');
     if (source !== phraseCacheSource) {
       phraseCacheSource = source;
-      phraseCache = source.split(/\\r?\\n/).map(s => s.trim()).filter(Boolean)
+      phraseCache = source.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
         .sort((a, b) => b.length - a.length);
     }
     return phraseCache || [];
   }
 
   function escapeRegex(value) {
-    return value.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   function replaceWords(text) {
@@ -86,11 +86,24 @@
     // This keeps an excluded username from matching part of another name.
     const alternatives = phrases.map(escapeRegex);
     const pattern = new RegExp(
-      `(?<![\\\\p{L}\\\\p{N}_])(?:${alternatives.join('|')})(?![\\\\p{L}\\\\p{N}_])`,
+      `(?<![\\p{L}\\p{N}_])(?:${alternatives.join('|')})(?![\\p{L}\\p{N}_])`,
       'giu'
     );
     const matches = [...original.matchAll(pattern)];
     if (!matches.length) return { text: replaceWords(original), fragment: null };
+
+    // If font exclusions are off, a plain in-place text edit is enough.
+    if (!protectFont) {
+      let result = '';
+      let cursor = 0;
+      for (const match of matches) {
+        result += replaceWords(original.slice(cursor, match.index));
+        result += protectWords ? match[0] : replaceWords(match[0]);
+        cursor = match.index + match[0].length;
+      }
+      result += replaceWords(original.slice(cursor));
+      return { text: result, fragment: null };
+    }
 
     // Font-exempt phrases are wrapped only when needed. The span is marked so
     // the observer will never walk it again. All other text is transformed now.
@@ -188,7 +201,7 @@
     // Apply to the page's inherited default font only. Avoid overriding every
     // component's explicit font, which can interfere with complex app layouts.
     if (settings.enabled && settings.font) {
-      const safeFont = String(settings.font).replace(/["\\\\;]/g, '');
+      const safeFont = String(settings.font).replace(/["\\;]/g, '');
       style.textContent =
         `body { font-family: "${safeFont}", sans-serif !important; }`;
     } else {
