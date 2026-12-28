@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "TetoOS",
+  "version": "2.4.3",
+  "description": "Customizable word replacement and font styling across webpages.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["TetoOS-content-2.4.3.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
